@@ -2,19 +2,22 @@
 ARG CADDY_VERSION=2.11.9
 
 FROM caddy:${CADDY_VERSION}-builder AS builder
-ARG CORAZA_CADDY_VERSION=v2.6.2
-# Dependances forcees au-dela de celles de Caddy pour des correctifs de securite (CVE-2026-78661)
-ARG X_NET_VERSION=v0.62.0
+ARG CORAZA_CADDY_VERSION=v2.7.0
+# Dependances forcees au-dela de celles de Caddy pour des correctifs de securite
+# x/net : CVE-2026-78661 ; klauspost/compress : CVE-2026-116591 (zstd)
+ARG X_NET_VERSION=v0.65.0
+ARG COMPRESS_VERSION=v1.20.5
 RUN xcaddy build --with github.com/corazawaf/coraza-caddy/v2@${CORAZA_CADDY_VERSION} \
-    --replace golang.org/x/net=golang.org/x/net@${X_NET_VERSION}
+    --replace golang.org/x/net=golang.org/x/net@${X_NET_VERSION} \
+    --replace github.com/klauspost/compress=github.com/klauspost/compress@${COMPRESS_VERSION}
 
 # Plugin CRS d'exclusions Nextcloud : evite les faux positifs WebDAV, CalDAV, editeur...
 # https://github.com/coreruleset/nextcloud-rule-exclusions-plugin
 # Telecharge ici : l'image finale n'a pas de shell pour un RUN.
-ARG NC_PLUGIN_URL=https://raw.githubusercontent.com/coreruleset/nextcloud-rule-exclusions-plugin/v1.7.1/plugins
-ADD --chmod=644 --checksum=sha256:17ed8c7826c3351d8f86683a9898b88aca89311fc140f8e319d10c797d5be11a \
+ARG NC_PLUGIN_URL=https://raw.githubusercontent.com/coreruleset/nextcloud-rule-exclusions-plugin/v1.8.1/plugins
+ADD --chmod=644 --checksum=sha256:b29bff5dc90f9d7769c14806fcebb8de571dbe372bdf4b371c43bb564320f2f8 \
     ${NC_PLUGIN_URL}/nextcloud-rule-exclusions-config.conf /crs-plugins/
-ADD --chmod=644 --checksum=sha256:5f398812bfec2c9d21dcad3b7898065cdfa4721cdf980bfe487e988cc4729aab \
+ADD --chmod=644 --checksum=sha256:5961ff529dcd59fdd0faa3c34720e3ec735d0f8a74437e9d0fdc9361d8671049 \
     ${NC_PLUGIN_URL}/nextcloud-rule-exclusions-before.conf /crs-plugins/
 RUN mkdir -p /data/logs
 

@@ -88,7 +88,12 @@ check "REPORT CalDAV"          200 "$(http client-allowed "$V4" -X REPORT -H 'De
 check "PUT fichier suspect"    200 "$(http client-allowed "$V4" -X PUT \
     --data-binary "SELECT * FROM oc_users UNION SELECT 1; <script>alert(1)</script> ../../etc/passwd" \
     "$URL/remote.php/dav/files/alice/notes.sql")"
-check "PUT 50 Mo"              200 "$("${COMPOSE[@]}" exec -T client-allowed sh -c \
+# Envoi multipart (avatar, pieces jointes) : Coraza >= 3.8.2 est plus strict sur le format
+check "envoi multipart"        200 "$("${COMPOSE[@]}" exec -T client-allowed sh -c \
+    "printf 'avatar' > /tmp/avatar.png && curl -sk -o /dev/null -w '%{http_code}' \
+     --resolve nc.localhost:443:$V4 -F 'files[]=@/tmp/avatar.png;type=image/png' \
+     -F requesttoken=abc123 $URL/index.php/avatar/")"
+check "PUT 50 Mo"            200 "$("${COMPOSE[@]}" exec -T client-allowed sh -c \
     "head -c 52428800 /dev/urandom > /tmp/big && curl -sk -o /dev/null -w '%{http_code}' \
      --resolve nc.localhost:443:$V4 -X PUT -T /tmp/big $URL/remote.php/dav/uploads/alice/web-file-upload-1/00001")"
 check "redirection CalDAV"     301 "$(http client-allowed "$V4" "$URL/.well-known/caldav")"

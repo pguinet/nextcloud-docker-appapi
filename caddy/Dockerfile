@@ -2,9 +2,10 @@
 ARG CADDY_VERSION=2.11.9
 
 FROM caddy:${CADDY_VERSION}-builder AS builder
-ARG CORAZA_CADDY_VERSION=v2.7.0
+ARG CORAZA_CADDY_VERSION=v2.7.1
 # Dependances forcees au-dela de celles de Caddy pour des correctifs de securite
 # x/net : CVE-2026-78661 ; klauspost/compress : CVE-2026-116591 (zstd)
+# coraza-caddy v2.7.1 : Coraza v3.8.2, version de securite (99 avis dont 4 High)
 ARG X_NET_VERSION=v0.65.0
 ARG COMPRESS_VERSION=v1.20.5
 RUN xcaddy build --with github.com/corazawaf/coraza-caddy/v2@${CORAZA_CADDY_VERSION} \

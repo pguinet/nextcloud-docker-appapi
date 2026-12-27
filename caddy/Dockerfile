@@ -5,10 +5,15 @@ FROM caddy:${CADDY_VERSION}-builder AS builder
 ARG CORAZA_CADDY_VERSION=v2.7.1
 # Dependances forcees au-dela de celles de Caddy pour des correctifs de securite
 # x/net : CVE-2026-78661 ; klauspost/compress : CVE-2026-116591 (zstd)
-# coraza-caddy v2.7.1 : Coraza v3.8.2, version de securite (99 avis dont 4 High)
+# coraza : v3.9.0 est une version de securite (18 avis dont GHSA-3v33-7v5w-rmcf, High),
+# alors que coraza-caddy v2.7.1 embarque encore la v3.8.2. CORAZA_VERSION fixe aussi
+# coraza.conf-recommended. A retirer des que coraza-caddy publie une version a jour.
+ARG CORAZA_VERSION=v3.9.0
 ARG X_NET_VERSION=v0.65.0
 ARG COMPRESS_VERSION=v1.20.5
 RUN xcaddy build --with github.com/corazawaf/coraza-caddy/v2@${CORAZA_CADDY_VERSION} \
+    --replace github.com/corazawaf/coraza/v3=github.com/corazawaf/coraza/v3@${CORAZA_VERSION} \
+    --replace github.com/corazawaf/coraza-coreruleset/coraza/v3=github.com/corazawaf/coraza-coreruleset/coraza/v3@${CORAZA_VERSION} \
     --replace golang.org/x/net=golang.org/x/net@${X_NET_VERSION} \
     --replace github.com/klauspost/compress=github.com/klauspost/compress@${COMPRESS_VERSION}
 

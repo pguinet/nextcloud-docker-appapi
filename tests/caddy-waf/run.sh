@@ -72,6 +72,12 @@ check "scanner (UA nikto)"     403 "$(http client-allowed "$V4" -A 'Mozilla/5.00
 check "SQL dans un formulaire" 403 "$(http client-allowed "$V4" -X POST \
     -d "user=admin' UNION SELECT password FROM oc_users--" "$URL/index.php/login")"
 
+# GHSA-q5vr-wvcf-w8cg : champ multipart avec filename* seul, invisible des regles avant 3.9.0
+# (400 : format multipart ambigu, refuse des l'analyse du corps)
+SQL_FILENAME="--b1\r\nContent-Disposition: form-data; name=\"user\"; filename*=UTF-8''x\r\n\r\nadmin' UNION SELECT password FROM oc_users--\r\n--b1--\r\n"
+check "SQL sous filename*"     400 "$(printf '%b' "$SQL_FILENAME" | http client-allowed "$V4" \
+    -H 'Content-Type: multipart/form-data; boundary=b1' --data-binary @- "$URL/index.php/login")"
+
 echo "Trafic Nextcloud legitime"
 check "page de login"          200 "$(http client-allowed "$V4" "$URL/index.php/login")"
 check "OCS JSON"               200 "$(http client-allowed "$V4" -X POST -H 'OCS-APIRequest: true' \
@@ -85,6 +91,13 @@ check "REPORT CalDAV"          200 "$(http client-allowed "$V4" -X REPORT -H 'De
     -H 'Content-Type: application/xml' \
     -d '<?xml version="1.0"?><c:calendar-query xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></c:calendar-query>' \
     "$URL/remote.php/dav/calendars/alice/personal/")"
+# Coraza >= 3.9.0 compte les valeurs XML dans SecArgumentsLimit (1000)
+check "REPORT multiget 500"    200 "$("${COMPOSE[@]}" exec -T client-allowed sh -c \
+    "{ printf '<?xml version=\"1.0\"?><c:calendar-multiget xmlns:c=\"urn:ietf:params:xml:ns:caldav\" xmlns:d=\"DAV:\"><d:prop><d:getetag/></d:prop>'
+       for i in \$(seq 500); do printf '<d:href>/remote.php/dav/calendars/alice/personal/%s.ics</d:href>' \$i; done
+       printf '</c:calendar-multiget>'; } > /tmp/multiget.xml && curl -sk -o /dev/null -w '%{http_code}' \
+     --resolve nc.localhost:443:$V4 -X REPORT -H 'Depth: 1' -H 'Content-Type: application/xml' \
+     --data-binary @/tmp/multiget.xml $URL/remote.php/dav/calendars/alice/personal/")"
 check "PUT fichier suspect"    200 "$(http client-allowed "$V4" -X PUT \
     --data-binary "SELECT * FROM oc_users UNION SELECT 1; <script>alert(1)</script> ../../etc/passwd" \
     "$URL/remote.php/dav/files/alice/notes.sql")"
